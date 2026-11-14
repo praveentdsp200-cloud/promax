@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ledgerly – AI finance tracker</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style>
+:root{--bg:#e9efee;--sf:#fff;--ink:#12242b;--mut:#5b6b72;--ln:#d3dcdb;--ac:#0b7a68;--acs:#d6efe9;--out:#b8431b;--outs:#f7e1d6;--in:#0b7a68;--warn:#b7791f;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1a1e;--sf:#16262c;--ink:#e6efee;--mut:#93a6ab;--ln:#27393f;--ac:#3fc4aa;--acs:#12373a;--out:#ee8a5e;--outs:#3a2418;--in:#3fc4aa;--warn:#e5b455;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1a1e;--sf:#16262c;--ink:#e6efee;--mut:#93a6ab;--ln:#27393f;--ac:#3fc4aa;--acs:#12373a;--out:#ee8a5e;--outs:#3a2418;--in:#3fc4aa;--warn:#e5b455;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 6px;max-width:1180px;margin:0 auto}
+h1{font:600 26px "Fraunces",Georgia,serif;margin:0;letter-spacing:-.01em}
+h2{font-size:15px;font-weight:600;margin:0 0 10px}
+button{font:inherit;cursor:pointer;border:1px solid var(--ln);background:var(--sf);color:var(--ink);border-radius:8px;padding:6px 12px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(300px,400px) 1fr;gap:16px;max-width:1180px;margin:0 auto;padding:12px 20px 40px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:16px}
+.chat{display:flex;flex-direction:column;height:min(78vh,680px);position:sticky;top:12px}
+@media(max-width:860px){.chat{position:static;height:520px}}
+#log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px}
+.m{max-width:88%;padding:8px 12px;border-radius:12px;white-space:pre-wrap;word-wrap:break-word}
+.bot{background:var(--acs);align-self:flex-start;border-bottom-left-radius:3px}
+.me{background:var(--ink);color:var(--bg);align-self:flex-end;border-bottom-right-radius:3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chips button{font-size:13px;padding:4px 10px;border-radius:99px}
+form.in{display:flex;gap:8px}
+input[type=text]{flex:1;font:inherit;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0}
+.go{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:600}
+.dash{display:grid;gap:16px;align-content:start}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.kpi{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:12px 14px}
+.kpi small{color:var(--mut);display:block}
+.kpi b{font:600 22px "Fraunces",Georgia,serif}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.row{display:grid;grid-template-columns:90px 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:14px}
+.bar{height:9px;border-radius:5px;background:var(--bg);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ac);border-radius:5px}
+.bar i.over{background:var(--out)}.bar i.near{background:var(--warn)}
+.spark{display:flex;align-items:flex-end;gap:4px;height:80px}
+.spark span{flex:1;background:var(--ac);border-radius:3px 3px 0 0;min-height:2px;opacity:.85}
+.tx{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--ln)}
+.tx:first-of-type{border-top:0}
+.tx small{color:var(--mut)}
+.amt.out{color:var(--out)}.amt.inc{color:var(--in)}
+.tx button{padding:2px 8px;color:var(--mut)}
+.ins p{margin:6px 0;padding-left:10px;border-left:3px solid var(--ac)}
+.empty{color:var(--mut)}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ledgerly</h1>
+  <div class="tools"><button id="demo">Load sample data</button><button id="csv">Export CSV</button><button id="reset">Reset</button></div>
+</header>
+<main>
+  <section class="card chat" aria-label="Finance agent">
+    <h2>Your finance agent</h2>
+    <div id="log" aria-live="polite"></div>
+    <div class="chips" id="chips"></div>
+    <form class="in" id="f"><input type="text" id="q" placeholder="e.g. spent 450 on groceries" aria-label="Message the agent" autocomplete="off"><button class="go">Send</button></form>
+  </section>
+  <section class="dash">
+    <div class="kpis" id="kpis"></div>
+    <div class="card ins"><h2>Insights</h2><div id="ins"></div></div>
+    <div class="two">
+      <div class="card"><h2>Spending by category</h2><div id="cats"></div></div>
+      <div class="card"><h2>Budgets this month</h2><div id="buds"></div></div>
+    </div>
+    <div class="two">
+      <div class="card"><h2>Last 14 days of spending</h2><div class="spark" id="spark"></div></div>
+      <div class="card"><h2>Savings goals</h2><div id="goals"></div></div>
+    </div>
+    <div class="card"><h2>Transactions</h2><div id="txs"></div></div>
+  </section>
+</main>
+<script>
+const KEY='ledgerly-v1';
+let S={tx:[],budgets:{},goals:[]};
+try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const fmt=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>iso(new Date());
+const month=(o=0)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+o);return iso(d).slice(0,7)};
+const CATS=[['Food',/food|grocer|lunch|dinner|breakfast|restaurant|swiggy|zomato|coffee|tea|snack|veg|milk/],['Transport',/uber|ola|fuel|petrol|diesel|bus|metro|train|taxi|cab|auto|transport/],['Bills',/bill|rent|electric|water|internet|wifi|recharge|emi|insurance|gas/],['Shopping',/shop|cloth|amazon|flipkart|shoe|gadget/],['Health',/doctor|medic|pharmacy|hospital|gym|health/],['Fun',/movie|netflix|game|party|trip|concert|fun|outing/]];
+const catNames=CATS.map(c=>c[0]);
+const detect=l=>{for(const[n,r]of CATS)if(r.test(l))return n;return 'Other'};
+const normCat=w=>{w=w.toLowerCase();return catNames.find(n=>n.toLowerCase()===w)||detect(w)};
+const num=(s,k)=>{let v=parseFloat(String(s).replace(/,/g,''));return (k||/k$/i.test(s))?v*1000:v};
+const monthTx=(m=month())=>S.tx.filter(t=>t.date.startsWith(m));
+const sum=a=>a.reduce((x,t)=>x+t.amt,0);
+const exp=a=>a.filter(t=>t.type==='exp');
+const inc=a=>a.filter(t=>t.type==='inc');
+const byCat=a=>{const o={};exp(a).forEach(t=>o[t.cat]=(o[t.cat]||0)+t.amt);return Object.entries(o).sort((x,y)=>y[1]-x[1])};
+
+function insights(){
+  const out=[],m=monthTx(),e=sum(exp(m)),i=sum(inc(m));
+  if(!S.tx.length)return ['Add your first transaction in the chat to see insights here.'];
+  const c=byCat(m);
+  if(c.length)out.push(`${c[0][0]} is your biggest category this month at ${fmt(c[0][1])} (${Math.round(c[0][1]/e*100)}% of spending).`);
+  const d=new Date().getDate(),dim=new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate();
+  if(e&&d>2)out.push(`You spend about ${fmt(e/d)} a day. At this pace the month ends near ${fmt(e/d*dim)}.`);
+  if(i>0){const r=Math.round((i-e)/i*100);out.push(r>=20?`Savings rate is ${r}% so far. That is healthy.`:r>=0?`Savings rate is ${r}%. Aim for 20% or more.`:`You have spent ${fmt(e-i)} more than you earned this month.`)}
+  const pe=sum(exp(monthTx(month(-1))));
+  if(pe&&e)out.push(e>pe?`Spending is ${fmt(e)} so far, already ${Math.round((e/pe-1)*100)}% above all of last month (${fmt(pe)}).`:`Spending is ${fmt(e)} so far, ${Math.round((1-e/pe)*100)}% under last month’s total of ${fmt(pe)}.`);
+  for(const[k,b]of Object.entries(S.budgets)){const s=(c.find(x=>x[0]===k)||[0,0])[1];if(s>b)out.push(`${k} is over budget by ${fmt(s-b)}.`);else if(s>b*.8)out.push(`${k} has used ${Math.round(s/b*100)}% of its ${fmt(b)} budget.`)}
+  return out.length?out:['Everything looks on track.'];
+}
+
+function render(){
+  const m=monthTx(),e=sum(exp(m)),i=sum(inc(m)),all=sum(inc(S.tx))-sum(exp(S.tx));
+  $('kpis').innerHTML=[['Balance',fmt(all)],['Income',fmt(i)],['Spent',fmt(e)],['Saved',i?Math.round((i-e)/i*100)+'%':'–']].map(k=>`<div class="kpi"><small>${k[0]} ${k[0]==='Balance'?'(all time)':'(this month)'}</small><b>${k[1]}</b></div>`).join('');
+  $('ins').innerHTML=insights().map(t=>`<p>${t}</p>`).join('');
+  const c=byCat(m),mx=c.length?c[0][1]:1;
+  $('cats').innerHTML=c.length?c.map(([k,v])=>`<div class="row"><span>${k}</span><div class="bar"><i style="width:${v/mx*100}%"></i></div><span>${fmt(v)}</span></div>`).join(''):'<p class="empty">No spending yet this month.</p>';
+  const bs=Object.entries(S.budgets);
+  $('buds').innerHTML=bs.length?bs.map(([k,b])=>{const s=(c.find(x=>x[0]===k)||[0,0])[1],p=s/b;return `<div class="row"><span>${k}</span><div class="bar"><i class="${p>1?'over':p>.8?'near':''}" style="width:${Math.min(100,p*100)}%"></i></div><span>${fmt(s)} / ${fmt(b)}</span></div>`}).join(''):'<p class="empty">Say “set budget food 5000” to add one.</p>';
+  const days=[];for(let n=13;n>=0;n--){const d=new Date();d.setDate(d.getDate()-n);days.push(iso(d))}
+  const dv=days.map(d=>sum(exp(S.tx.filter(t=>t.date===d)))),dm=Math.max(...dv,1);
+  $('spark').innerHTML=dv.map((v,n)=>`<span title="${days[n]}: ${fmt(v)}" style="height:${v/dm*100}%"></span>`).join('');
+  $('goals').innerHTML=S.goals.length?S.goals.map(g=>{const p=Math.min(100,g.saved/g.target*100);return `<div class="row" style="grid-template-columns:1fr"><div style="display:flex;justify-content:space-between"><span>${g.name}</span><span>${fmt(g.saved)} / ${fmt(g.target)}</span></div><div class="bar"><i style="width:${p}%"></i></div></div>`}).join(''):'<p class="empty">Say “goal laptop 60000” to start one.</p>';
+  const list=[...S.tx].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).slice(0,25);
+  $('txs').innerHTML=list.length?list.map(t=>`<div class="tx"><div>${t.note||t.cat}<br><small>${t.cat} · ${t.date}</small></div><b class="amt ${t.type==='exp'?'out':'inc'}">${t.type==='exp'?'−':'+'}${fmt(t.amt)}</b><button data-del="${t.id}" aria-label="Delete transaction">Delete</button></div>`).join(''):'<p class="empty">No transactions yet. Tell the agent what you spent or earned.</p>';
+}
+
+function say(t,cls){const d=document.createElement('div');d.className='m '+cls;d.textContent=t;$('log').appendChild(d);$('log').scrollTop=1e9}
+
+function agent(text){
+  const l=text.toLowerCase().trim();let r;
+  if(/^(help|\?|what can you do)/.test(l))return `I understand plain sentences:\n• “spent 450 on groceries”, “paid 1200 rent yesterday”\n• “got salary 50000”, “earned 3k freelance”\n• “set budget food 6000”\n• “goal laptop 60000”, “save 2000 to laptop”\n• “how much did I spend on food?”\n• “summary”, “balance”, “forecast”\n• “undo” removes the last entry`;
+  if(/\b(undo|delete last|remove last)\b/.test(l)){const t=S.tx.pop();if(!t)return 'There is nothing to undo.';save();return `Removed ${fmt(t.amt)} (${t.note||t.cat}).`}
+  if(r=l.match(/budget (?:for )?([a-z]+) (?:to |of )?(?:₹|rs\.? ?)?([\d,.]+k?)/)){const c=normCat(r[1]),v=num(r[2]);S.budgets[c]=v;save();return `Budget set: ${c} ${fmt(v)} a month.`}
+  if(r=l.match(/save (?:₹|rs\.? ?)?([\d,.]+k?) (?:to|for|in|towards) (.+)/)){const g=S.goals.find(x=>l.includes(x.name.toLowerCase())||r[2].includes(x.name.toLowerCase()));if(!g)return `I can’t find that goal. Create it first, for example “goal ${r[2]} 50000”.`;const v=num(r[1]);g.saved+=v;S.tx.push({id:Date.now(),type:'exp',amt:v,cat:'Savings',note:'Saved for '+g.name,date:today()});save();return `Added ${fmt(v)} to ${g.name}. ${fmt(g.saved)} of ${fmt(g.target)} saved (${Math.round(g.saved/g.target*100)}%).`}
+  if(r=l.match(/goal (.+?) (?:of |to |target )?(?:₹|rs\.? ?)?([\d,.]+k?)$/)){S.goals.push({name:r[1].trim(),target:num(r[2]),saved:0});save();return `Goal created: ${r[1].trim()}, target ${fmt(num(r[2]))}.`}
+  if(r=l.match(/how much.*?(?:on|for|in) (?:the )?([a-z]+)/)&&!/this month|spend\??$/.test(r&&r[1]||'')){const c=normCat(l.match(/(?:on|for|in) (?:the )?([a-z]+)/)[1]);const mt=sum(exp(monthTx()).filter(t=>t.cat===c)),at=sum(exp(S.tx).filter(t=>t.cat===c));return `${c}: ${fmt(mt)} this month, ${fmt(at)} overall.`}
+  if(/balance/.test(l))return `Balance: ${fmt(sum(inc(S.tx))-sum(exp(S.tx)))} across all transactions.`;
+  if(/forecast|projection|predict/.test(l)){const e=sum(exp(monthTx())),d=new Date().getDate(),dim=new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate();return e?`Spent ${fmt(e)} in ${d} days. Projected month total: ${fmt(e/d*dim)}.`:'I need some spending this month to forecast.'}
+  if(/summary|report|insight|overview|how am i/.test(l))return insights().join('\n');
+  if(/export|csv/.test(l)){exportCsv();return 'Downloading your transactions as CSV.'}
+  const a=l.match(/(?:₹|rs\.?\s?|inr\s?)?(\d[\d,]*(?:\.\d+)?)\s*(k\b)?/);
+  if(!a)return 'I didn’t catch an amount. Try “spent 450 on groceries” or type “help”.';
+  const amt=num(a[1],a[2]);if(!(amt>0))return 'The amount needs to be above zero.';
+  const isInc=/\b(earned|received|got|salary|income|credited|bonus|refund|freelance)\b/.test(l);
+  let date=today();if(/yesterday/.test(l)){const d=new Date();d.setDate(d.getDate()-1);date=iso(d)}
+  const on=l.match(/(?:on|for|at) (?:the )?([a-z ]+)$/);
+  let note=text.replace(a[0],' ').replace(/\b(spent|paid|bought|got|earned|received|rs|inr|yesterday|today|on|for|at|a|the)\b/gi,' ').replace(/[₹.]/g,'').replace(/\s+/g,' ').trim();
+  note=note.charAt(0).toUpperCase()+note.slice(1);
+  const cat=isInc?'Income':detect(l);
+  S.tx.push({id:Date.now(),type:isInc?'inc':'exp',amt,cat,note,date});save();
+  let msg=`${isInc?'Logged income':'Logged expense'}: ${fmt(amt)} · ${cat}${date!==today()?' · yesterday':''}.`;
+  if(!isInc&&S.budgets[cat]){const s=sum(exp(monthTx()).filter(t=>t.cat===cat)),b=S.budgets[cat];msg+=s>b?`\nHeads up: ${cat} is now ${fmt(s-b)} over its budget.`:`\n${cat} budget: ${fmt(b-s)} left.`}
+  return msg;
+}
+
+function exportCsv(){
+  const rows=[['date','type','category','amount','note'],...S.tx.map(t=>[t.date,t.type==='exp'?'expense':'income',t.cat,t.amt,'"'+(t.note||'').replace(/"/g,'""')+'"'])];
+  const b=new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download='transactions.csv';a.click();
+}
+
+function send(t){if(!t.trim())return;say(t,'me');say(agent(t),'bot');render()}
+$('f').addEventListener('submit',e=>{e.preventDefault();send($('q').value);$('q').value=''});
+$('chips').innerHTML=['spent 450 on groceries','got salary 50000','set budget food 6000','goal laptop 60000','summary','forecast','help'].map(c=>`<button type="button">${c}</button>`).join('');
+$('chips').addEventListener('click',e=>{if(e.target.tagName==='BUTTON')send(e.target.textContent)});
+$('txs').addEventListener('click',e=>{const id=e.target.dataset.del;if(id){S.tx=S.tx.filter(t=>String(t.id)!==id);save();render()}});
+$('csv').onclick=exportCsv;
+$('reset').onclick=()=>{if(confirm('Delete all transactions, budgets and goals?')){S={tx:[],budgets:{},goals:[]};save();render();say('Everything is cleared.','bot')}};
+$('demo').onclick=()=>{
+  const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return iso(x)};let id=1;
+  const add=(n,type,amt,cat,note)=>S.tx.push({id:id++,type,amt,cat,note,date:d(n)});
+  add(0,'inc',52000,'Income','Salary');add(1,'exp',380,'Food','Groceries');add(2,'exp',1450,'Bills','Electricity bill');add(3,'exp',220,'Transport','Cab');add(4,'exp',900,'Fun','Movie night');add(5,'exp',2600,'Shopping','Shoes');add(6,'exp',540,'Food','Dinner out');add(8,'exp',310,'Transport','Fuel');add(9,'exp',1200,'Health','Pharmacy');add(11,'exp',12000,'Bills','Rent');add(12,'exp',470,'Food','Groceries');
+  S.budgets={Food:3000,Shopping:2000,Fun:1500};S.goals=[{name:'Laptop',target:60000,saved:15000}];save();render();say('Sample data loaded. Ask me for a “summary”.','bot')};
+say('Hi, I’m your finance agent. Tell me what you spent or earned in plain words, or type “help” to see everything I can do.','bot');
+render();
+</script>
+</body>
+</html>
